@@ -3,6 +3,18 @@
 What changed for someone translating netlists or using the Python package.
 Newest first within each section.
 
+## Unreleased
+
+### Added
+
+- `espice`, the language of ESpice's circuit-spice: read, written and run (`Circuit.simulate("espice")`, the program on PATH or `$SPRACK_CIRCUIT_SPICE`), with its `.step`, `.mc`, `.fft`, `.pss`, `.hb`, `.pac`, `.pnoise`, `.hbac`, `.hbnoise` and `.trannoise`. Every line of its grammar was run in the program (`tests/espice.py`).
+
+### Fixed
+
+- ngspice's `nmf level=3` and `level=4` were written as level 2, and `nhfet level=6` as level 5, also from ngspice to ngspice, with no warning: each is another model.
+- `Circuit.simulate`: a sweep of a resistor in ngspice was no `dc` plot.
+- A program whose name holds a hyphen is found by a variable a shell can set (`_` for `-`).
+
 ## 0.9.1 (2026-12-25)
 
 ### Fixed
