@@ -37,6 +37,7 @@ test "what each simulator calls a node, a current and a device's parameter" {
     const asked = [_][]const u8{ "v(x1.n)", "i(vd)", "p(x1.m1,gm)" };
     inline for (.{
         .{ "ngspice", [_][]const u8{ "v(x1.n)", "i(vd)", "@m.x1.m1[gm]" } },
+        .{ "espice", [_][]const u8{ "v(x1.n)", "i(vd)", "@x1.m1[gm]" } },
         .{ "xyce", [_][]const u8{ "V(X1:N)", "I(VD)", "N(X1:M1:GM)" } },
         .{ "vacask", [_][]const u8{ "x1:n", "vd:flow(br)", "x1:m1.gm" } },
         .{ "spectre", [_][]const u8{ "x1.n", "vd:p", "x1.m1:gm" } },
@@ -67,7 +68,7 @@ test "a sweep of a parameter or a resistor is a dc plot by its title" {
     var arena_state: Arena = .init(testing.allocator);
     defer arena_state.deinit();
     const a = arena_state.allocator();
-    inline for (.{.{ "ngspice", "res-sweep" }}) |row| {
+    inline for (.{ .{ "espice", "rload" }, .{ "ngspice", "res-sweep" } }) |row| {
         const file = "Title: t\nPlotname: DC transfer characteristic\nFlags: real\nNo. Variables: 2\nNo. Points: 2\n" ++
             "Variables:\n\t0\t" ++ row[1] ++ "\tvoltage\n\t1\tv(b)\tvoltage\nValues:\n 0\t1e3\n\t0.5\n 1\t3e3\n\t0.75\n";
         const plots = try sprack.results.read(a, sprack.find(row[0]).?, file);
