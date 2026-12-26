@@ -356,6 +356,30 @@ test "VACASK coupling, controlled sources, lines, libraries, conditionals" {
     try has(try tr(a, "ngspice", "vacask", "* lib\n.lib typ\n.param r=1k\n.endl typ\n", &r3), "section typ\nparameters r=1k\nendsection\n");
 }
 
+test "one coefficient of a polynomial of one input: HSPICE's slope, the others' constant (poly slope)" {
+    // HSPICE by its manual ("Polynomial Functions": it is P1, and P0 is 0.0), not run. Run at 2 V with a coefficient
+    // of 5: 5 V in ngspice 44.2 and Xyce 7.10; ngspice 45 wants two.
+    var arena_state: Arena = .init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const deck = "t\nva a 0 2\nvb b 0 3\ne1 y 0 poly(1) a 0 5\nf1 0 z poly(1) va 7\ne2 w 0 poly(2) a 0 b 0 9\n.op\n.end\n";
+    var r: ir.Report = .init(a);
+    for ([_][]const u8{ "ngspice", "xyce", "hspice" }) |to| {
+        const out = try tr(a, "hspice", to, deck, &r);
+        try has(out, "e1 y 0 poly(1) a 0 0 5\n");
+        try has(out, "f1 0 z poly(1) va 0 7\n");
+        // Its manual says it of one input alone.
+        try has(out, "e2 w 0 poly(2) a 0 b 0 9\n");
+    }
+    try has(try tr(a, "hspice", "spectre", deck, &r), "e1 (y 0 a 0) pvcvs coeffs=[0 5]\n");
+    try has(try tr(a, "hspice", "vacask", deck, &r), "5*v(a)");
+    const back = try tr(a, "xyce", "hspice", deck, &r);
+    try has(back, "e1 y 0 poly(1) a 0 5 0\n");
+    try has(back, "f1 0 z poly(1) va 7 0\n");
+    try has(back, "e2 w 0 poly(2) a 0 b 0 9\n");
+    try has(try tr(a, "xyce", "ngspice", deck, &r), "e1 y 0 poly(1) a 0 5\n");
+}
+
 test "controlled sources in POLY, TABLE, LAPLACE, POLE, VCR and VCCAP form" {
     var arena_state: Arena = .init(testing.allocator);
     defer arena_state.deinit();
