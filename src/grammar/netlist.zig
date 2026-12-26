@@ -154,10 +154,14 @@ pub fn digitname(c: *C, g: *Grammar, no: u32, rest: []const u8) Error!void {
     g.digit_letter = rest["letter : ".len..];
 }
 
-/// `poly products`.
+/// `poly products`, or `poly slope`.
 pub fn poly(c: *C, g: *Grammar, no: u32, rest: []const u8) Error!void {
-    if (!std.mem.eql(u8, rest, "products")) return c.fail(no, "poly is `poly products`", .{});
-    g.poly_products = true;
+    g.poly = if (std.mem.eql(u8, rest, "products"))
+        .products
+    else if (std.mem.eql(u8, rest, "slope"))
+        .slope
+    else
+        return c.fail(no, "poly is `poly products` or `poly slope`", .{});
 }
 
 /// `derived x = given : xSUFFIX = text`.

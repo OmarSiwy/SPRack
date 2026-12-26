@@ -178,7 +178,7 @@ pub fn convert(
     stmts: []ir.Stmt,
     forward: bool,
 ) Allocator.Error!void {
-    if (g.converts.len == 0 and !g.poly_products and g.step_counts.len == 0) return;
+    if (g.converts.len == 0 and g.poly == .spice and g.step_counts.len == 0) return;
     for (stmts) |*st| if (st.body.len > 0) {
         st.body = try arena.dupe(ir.Stmt, st.body);
         try convert(arena, g, st.body, forward);
@@ -195,9 +195,9 @@ pub fn convertFlat(
     stmts: []ir.Stmt,
     forward: bool,
 ) Allocator.Error!void {
-    if (g.converts.len == 0 and !g.poly_products and g.step_counts.len == 0) return;
+    if (g.converts.len == 0 and g.poly == .spice and g.step_counts.len == 0) return;
     for (stmts) |*st| {
-        if (g.poly_products) try products(arena, st, forward);
+        if (g.poly != .spice) try coefficients(arena, g, st, forward);
         var copied = false;
         if (forward) for (g.step_counts) |*sc| {
             if (sc.kind == st.kind) try countSteps(arena, st, sc);
@@ -282,18 +282,33 @@ fn countSteps(arena: Allocator, st: *ir.Stmt, sc: *const grammar.StepCount) Allo
     try st.set(arena, sc.step, .none);
 }
 
-/// The coefficients of a polynomial `st` in the order of a dialect with one
-/// for every order of a product's inputs, or back from it.
-fn products(arena: Allocator, st: *ir.Stmt, forward: bool) Allocator.Error!void {
+/// The coefficients of a polynomial `st` as a dialect with a `poly` line
+/// means them, or back from it.
+fn coefficients(
+    arena: Allocator,
+    g: *const Grammar,
+    st: *ir.Stmt,
+    forward: bool,
+) Allocator.Error!void {
+    std.debug.assert(g.poly != .spice);
     if (st.kind != .ctlsrc or st.get("coeffs") != .list) return;
     const form = st.get("form");
     if (form != .atom or !std.mem.eql(u8, form.atom, "poly")) return;
     const dim = @max(listLen(st.get("cpos")), listLen(st.get("vsrcs")));
-    // Up to one input, and up to the products of two, the orders are one.
-    if (dim < 2) return;
     const slot = schema.slot(.ctlsrc, "coeffs");
     const was = st.at(slot).list;
-    const now = if (forward)
+    const zero: ir.Value = .{ .num = .init("0", 0) };
+    const now: []const ir.Value = if (g.poly == .slope) alone: {
+        // With a 0 beside it, it is what it was in every dialect.
+        if (dim != 1 or was.len != 1) return;
+        break :alone try arena.dupe(ir.Value, &if (forward)
+            .{ was[0], zero }
+        else
+            .{ zero, was[0] });
+    } else if (dim < 2)
+        // Up to one input, and up to the products of two, the orders are one.
+        return
+    else if (forward)
         try expr_poly.everyOrder(arena, dim, was)
     else
         try expr_poly.oneOrder(arena, dim, was);

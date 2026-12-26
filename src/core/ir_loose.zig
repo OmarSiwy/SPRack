@@ -47,7 +47,14 @@ pub fn sameCircuit(a: *const Netlist, b: *const Netlist) bool {
 fn looseVal(s: *const Stmt, i: usize) Value {
     const sl = schema.info(s.kind).slots[i];
     if (schema.info(s.kind).class == .analysis and sl.ty == .name) return .none;
-    return s.at(i);
+    const v = s.at(i);
+    // A controlled source's coefficients of 0 behind the last other one.
+    if (s.kind == .ctlsrc and i == schema.slot(.ctlsrc, "coeffs") and v == .list) {
+        var n = v.list.len;
+        while (n > 1 and v.list[n - 1] == .num and v.list[n - 1].num.toFloat() == 0) n -= 1;
+        return .{ .list = v.list[0..n] };
+    }
+    return v;
 }
 
 /// A long line may be re-wrapped on the way out; blanks are not content.
