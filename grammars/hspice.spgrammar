@@ -537,6 +537,10 @@ rule  lossyline[rlgc] = name~"W" nodes+ { rlgcmodel=master! ...params }
 # A port for .LIN: a source in series with z0.
 # A third node: a balanced port, its legs against that reference.
 rule  vsource   = name~"P" pos neg [ portref ] { port=portnum! z0=z0 dc=dc ac=acmag ...params } [ <wave> ]
+# "If the polynomial is one-dimensional and exactly one coefficient is
+# specified, Star-Hspice assumes it to be P1 (P0 = 0.0)": its manual, release
+# 1998.2, "Polynomial Functions" (documented, not run).
+poly slope
 rule  ctlsrc    = name~"E" pos neg form:"poly" ~"(" dim?1 ~")" ( cpos cneg )#dim coeffs+
 rule  ctlsrc    = name~"G" pos neg form:"poly" ~"(" dim?1 ~")" ( cpos cneg )#dim coeffs+
 rule  ctlsrc    = name~"F" pos neg form:"poly" ~"(" dim?1 ~")" vsrcs#dim coeffs+
