@@ -428,8 +428,8 @@ test "ngspice's power drops the sign of a negative base, and is written so into 
     try has(xy, "p={1+(-2)**2} q={1-pow(abs(-2),3)} r={2*x**(-2)}");
     try has(xy, "t={1+-2*3}");
     try has(xy, "u={2*(-x**2)}");
-    try has(try tr(a, "ngspice", "espice", "t\n.param p={1+-2**2*3}\n.end\n", &r2), "p={1+(-2)**2*3}");
-    try reported(&r2, .info, "a + -2**y in ngspice is a + (-2)**y, and in espice it is not");
+    try has(try tr(a, "ngspice", "xyce", "t\n.param p={1+-2**2*3}\n.end\n", &r2), "p={1+(-2)**2*3}");
+    try reported(&r2, .info, "a + -2**y in ngspice is a + (-2)**y, and in xyce it is not");
     try testing.expect(!r2.contains(.warning, "negpow in ngspice"));
     // Not in a behavioural source, and what stays unsaid is a caveat.
     try has(try tr(a, "ngspice", "xyce", "t\nB1 a 0 V={1+-v(b)**2}\nR1 a 0 1\nR2 b 0 1\n.end\n", &r2), "v={1+-v(b)**2}");

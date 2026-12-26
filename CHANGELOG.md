@@ -13,11 +13,16 @@ Newest first within each section.
 
 ### Fixed
 
-- ngspice's `nmf level=3` and `level=4` were written as level 2, and `nhfet level=6` as level 5, also from ngspice to ngspice, with no warning: each is another model.
-- ngspice's `.param p={1+-2**2}` is 5, and `{1+-x**2}` is `1+x**(-2)`: written so into the others, where it was the mathematical value and a warning.
-- `Circuit.simulate`: a sweep of a resistor in ngspice was no `dc` plot.
 - `Circuit.simulate` stopped with an IndexError behind a plot of no analysis it knows.
-- A program whose name holds a hyphen is found by a variable a shell can set (`_` for `-`).
+
+## 0.9.2 (2026-12-26)
+
+### Fixed
+
+- A program with a hyphen in its name, in a grammar's `run` section, is found by a variable a shell can set: `SPRACK_MY_SPICE` for `my-spice`.
+- A minus before a power in an ngspice `.param` gave another value in the other simulators: `1+-2**2` is written `1+(-2)**2`, and `1+-x**2` is `1+x**(-2)`.
+- An ngspice MESA or HFET card lost its level, with no warning: `nmf level=3` and `level=4` were written as level 2, `nhfet level=6` as level 5.
+- `Circuit.simulate("ngspice")` gave no `dc` plot for a sweep of a resistor.
 
 ## 0.9.1 (2026-12-25)
 
