@@ -495,6 +495,8 @@ convert vsource z0 : dc = dc / 2             # where that slot has a value
 threshold vswitch : von voff = vt vh         # on = vt + vh, off = vt - vh
 poly products                                # a polynomial's coefficients count
                                              # x1*x2 and x2*x1 apart
+poly slope                                   # one coefficient of one input is the
+                                             # slope, not the constant
 ```
 
 `move` onto the options is said once for the netlist: the first value wins,

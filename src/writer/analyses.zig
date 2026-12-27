@@ -31,9 +31,9 @@ pub const PzForm = struct { by_src: bool = false, by_sig: bool = false };
 /// netlist's statement list to convert none of it costs its size again.
 // Recursion: bounded by the nesting of blocks, ir.max_depth
 pub fn anyConverted(g: *const Grammar, stmts: []const ir.Stmt) bool {
-    if (g.converts.len == 0 and !g.poly_products and g.step_counts.len == 0) return false;
+    if (g.converts.len == 0 and g.poly == .spice and g.step_counts.len == 0) return false;
     for (stmts) |*s| {
-        if (g.poly_products and s.kind == .ctlsrc) return true;
+        if (g.poly != .spice and s.kind == .ctlsrc) return true;
         for (g.converts) |cv| if (cv.kind == s.kind) return true;
         for (g.step_counts) |sc| if (sc.kind == s.kind) return true;
         if (anyConverted(g, s.body)) return true;

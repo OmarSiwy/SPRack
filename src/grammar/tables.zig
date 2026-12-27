@@ -90,9 +90,11 @@ pub const Grammar = struct {
     models: []const ModelEntry,
     caveats: []const Caveat,
     implied: []const Implied = &.{},
-    /// `poly products`: a polynomial's coefficients take a product's inputs
-    /// in every order, `x1*x2` and `x2*x1` apart.
-    poly_products: bool = false,
+    /// What the coefficients of a polynomial are here, if not SPICE's, the
+    /// constant first. `poly products`: they take a product's inputs in every
+    /// order, `x1*x2` and `x2*x1` apart. `poly slope`: one alone, of one
+    /// input, is the slope.
+    poly: enum { spice, products, slope } = .spice,
     /// `initial`: when a device's own initial value acts; null: not known.
     initial: ?Initial = null,
     /// `initial ic ...`: when a node's (`.ic`) does.
