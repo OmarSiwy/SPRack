@@ -102,6 +102,7 @@ pub const Spread = types.Spread;
 pub const Each = types.Each;
 pub const Switch = types.Switch;
 pub const Threshold = types.Threshold;
+pub const Smooth = types.Smooth;
 pub const Takes = types.Takes;
 pub const Tolerance = types.Tolerance;
 pub const Lookup = types.Lookup;
@@ -134,6 +135,7 @@ const Head = enum {
     rewrite,
     plugin,
     threshold,
+    smooth,
     computes,
     edge,
     unscaled,
@@ -356,6 +358,7 @@ fn directive(
         .convert => try formulas.convert(c, g, no, rest),
         .omitted => try formulas.omitted(c, g, no, rest),
         .threshold => try cards.threshold(c, g, no, rest),
+        .smooth => try cards.smooth(c, g, no, rest),
         .computes => try cards.computes(c, g, no, rest),
         .edge => try cards.edge(c, g, no, rest),
         .unscaled => try cards.unscaled(c, g, no, rest),

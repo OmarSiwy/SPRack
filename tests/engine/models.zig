@@ -457,13 +457,63 @@ test "a switch's threshold and hysteresis become Xyce's on and off levels" {
     try has(xy, ".model cw iswitch ion=1200u ioff=800u\n");
     try reported(&r, .warning, "model 'sw1': the threshold and hysteresis are written as on and off levels");
     try testing.expect(!r.hasErrors());
-    // Read back, the levels are SPICE's midpoint and half-width again.
+    // Read back, the levels of a card are SPICE's midpoint and half-width again.
     var r2: ir.Report = .init(a);
-    try has(try tr(a, "xyce", "ngspice", xy, &r2), ".model sw1 sw vt=2.5 vh=0.5 ron=1 roff=1meg\n");
+    const card = "t\n.model sw1 vswitch von=3 voff=2 ron=1 roff=1meg\n.end\n";
+    try has(try tr(a, "xyce", "ngspice", card, &r2), ".model sw1 sw vt=2.5 vh=0.5 ron=1 roff=1meg\n");
     // Without hysteresis the two levels would be equal, which Xyce cannot run.
     var r3: ir.Report = .init(a);
     _ = try tr(a, "ngspice", "xyce", "t\n.model s0 sw(vt=1)\n.end\n", &r3);
     try reported(&r3, .@"error", "model 's0': a switch with no hysteresis has no xyce form");
+}
+
+test "a switch that moves smoothly becomes a resistor of its formula where switches jump" {
+    var arena_state: Arena = .init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const src = "t\nS1 a 0 c 0 ss\nW1 b 0 vm ww on\n" ++
+        ".model ss vswitch(ron=1 roff=1meg von=2 voff=0.5)\n.model ww iswitch\n.end\n";
+    // Xyce 7.10 for the card, to the last digit it prints; ngspice's own
+    // switch stays open up to `von` on the way up.
+    var r: ir.Report = .init(a);
+    const ng = try tr(a, "xyce", "ngspice", src, &r);
+    const t = "min(max((v(c,0)-500m)/1500m,0),1)";
+    try has(try unwrapped(a, ng), "a 0 {1meg*exp(ln(1/1meg)*" ++ t ++ "*" ++ t ++ "*(3-2*" ++ t ++ "))}\n");
+    // A card that says nothing has Xyce's own levels and resistances.
+    const i = "min(max((i(vm)-0)/1m,0),1)";
+    try has(try unwrapped(a, ng), "b 0 {1meg*exp(ln(1/1meg)*" ++ i ++ "*" ++ i ++ "*(3-2*" ++ i ++ "))}\n");
+    try testing.expect(std.mem.indexOf(u8, ng, ".model") == null);
+    try reported(&r, .info, "'S1': xyce's switch goes smoothly from one level to the other");
+    try testing.expect(!r.hasErrors());
+    // Where there is no switch at all, the resistor says it too.
+    var r2: ir.Report = .init(a);
+    try has(try tr(a, "xyce", "hspice", src, &r2), "exp(");
+    try testing.expect(!r2.hasErrors());
+    // Its own dialect keeps the switch.
+    var r3: ir.Report = .init(a);
+    try has(try tr(a, "xyce", "xyce", src, &r3), "S1 a 0 c 0 ss\n");
+    // A card alone, its switches in another file, is written as SPICE's
+    // switch, and that is said in so many words.
+    var r4: ir.Report = .init(a);
+    try has(try tr(a, "xyce", "ngspice", "t\n.model ss vswitch(von=1 voff=0)\n.end\n", &r4), "sw vt=0.5 vh=0.5\n");
+    try reported(&r4, .warning, "model 'ss': xyce's switch goes smoothly from one level to the other and ngspice's jumps");
+    // Equal levels jump there too.
+    var r5: ir.Report = .init(a);
+    try has(try tr(a, "xyce", "ngspice", "t\nS1 a 0 c 0 ss\n.model ss vswitch(von=1 voff=1)\n.end\n", &r5), "sw vt=1 vh=0\n");
+    // `RS1` is taken, and ngspice would have two of them.
+    var r7: ir.Report = .init(a);
+    try has(try tr(a, "xyce", "ngspice", "t\nS1 a 0 c 0 ss\nRS1 a 0 1k\n.model ss vswitch\n.end\n", &r7), "RS1_ a 0\n");
+    // The card is the one of the switch's own subcircuit.
+    var r6: ir.Report = .init(a);
+    const sub = "t\n.subckt x a c\nS1 a 0 c 0 ss\n.model ss vswitch(von=3 voff=1)\n.ends\nS2 a 0 c 0 ss\n.model ss vswitch(von=5 voff=1)\n.end\n";
+    const two = try tr(a, "xyce", "ngspice", sub, &r6);
+    try has(two, "(v(c,0)-1)/2");
+    try has(two, "(v(c,0)-1)/4");
+}
+
+/// `text` with the continuation lines of SPICE joined.
+fn unwrapped(a: std.mem.Allocator, text: []const u8) ![]const u8 {
+    return std.mem.replaceOwned(u8, a, text, "\n+ ", " ");
 }
 
 test "binned HSPICE models become one Spectre model group" {
