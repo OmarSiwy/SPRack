@@ -17,6 +17,8 @@ Newest first within each section.
 
 - `tc=1m,2u` on a resistor was written for Spectre as `tc1=[1m 2u]` and for Xyce as `tc1=1m 2u`; it is `tc1=` and `tc2=` now, and a capacitor's is read too.
 
+- A TABLE of more than some twenty points, and any other long repeated group, was not read in any dialect: "no rule understood this line".
+
 - Braces inside an expression (`if(v(a)>{vth},1,0)`) group as parentheses do; the expression was carried over untranslated.
 
 - Xyce's smooth switch was written as one that jumps; it is a resistor of its formula now.
