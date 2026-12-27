@@ -358,6 +358,18 @@ pub const StepCount = struct {
     why: []const u8,
 };
 
+/// `smooth family : on=1 off=0 ron=1 roff=1e6`: between the levels of a
+/// `threshold` line the resistance of this dialect's switch goes smoothly
+/// from `roff` to `ron` and remembers nothing, and these are the values of
+/// a card that gives none.
+pub const Smooth = struct {
+    family: []const u8,
+    on: []const u8,
+    off: []const u8,
+    ron: []const u8,
+    roff: []const u8,
+};
+
 /// `threshold family : on off = mid half`: this dialect gives a switch's
 /// thresholds as the levels where it is fully on and fully off, where SPICE
 /// gives a midpoint and a hysteresis half-width: on = mid + half,

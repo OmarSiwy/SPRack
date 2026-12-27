@@ -48,6 +48,7 @@ const Spread = types.Spread;
 const Each = types.Each;
 const Switch = types.Switch;
 const Threshold = types.Threshold;
+const Smooth = types.Smooth;
 const Hdl = types.Hdl;
 const Rest = types.Rest;
 const StepCount = types.StepCount;
@@ -157,6 +158,7 @@ pub const Grammar = struct {
     /// `precedence`: how the operators bind here. Null: as in canonical text.
     bindings: ?schema.Bindings = null,
     thresholds: []const Threshold = &.{},
+    smooths: []const Smooth = &.{},
     params: []const ParamTable = &.{},
     modelparams: []const ModelParamTable = &.{},
     fills: []const Fill = &.{},

@@ -492,6 +492,8 @@ convert vsource z0 : dc = dc / 2             # where that slot has a value
                                              # a = b, a = a op c (+ - * /),
                                              # a = 1 / a; inverted when reading
 threshold vswitch : von voff = vt vh         # on = vt + vh, off = vt - vh
+smooth vswitch : on=1 off=0 ron=1 roff=1e6   # goes smoothly between those two and
+                                             # remembers nothing; a card's defaults
 poly products                                # a polynomial's coefficients count
                                              # x1*x2 and x2*x1 apart
 poly slope                                   # one coefficient of one input is the

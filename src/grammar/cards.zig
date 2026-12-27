@@ -1,5 +1,5 @@
 //! Directives of how a dialect's model of a family computes, by the
-//! parameters of its card: `threshold`, `computes`, `edge`,
+//! parameters of its card: `threshold`, `smooth`, `computes`, `edge`,
 //! `unscaled` and `noparam`.
 
 const std = @import("std");
@@ -14,6 +14,7 @@ const Grammar = tables.Grammar;
 const Computes = types.Computes;
 const Edge = types.Edge;
 const NoParam = types.NoParam;
+const Smooth = types.Smooth;
 const Threshold = types.Threshold;
 const Unscaled = types.Unscaled;
 
@@ -28,6 +29,29 @@ pub fn threshold(c: *C, g: *Grammar, no: u32, rest: []const u8) Error!void {
         Threshold,
         g.thresholds,
         .{ .family = e[0], .on = e[2], .off = e[3], .mid = e[5], .half = e[6] },
+    );
+}
+
+/// `smooth family : on=1 off=0 ron=1 roff=1e6`, for a family with a
+/// `threshold` line before it.
+pub fn smooth(c: *C, g: *Grammar, no: u32, rest: []const u8) Error!void {
+    const e = try args(c, no, rest);
+    const keys = [_][]const u8{ "on=", "off=", "ron=", "roff=" };
+    const usage = "smooth is `smooth family : on=1 off=0 ron=1 roff=1e6`, in numbers";
+    if (e.len != 2 + keys.len or !std.mem.eql(u8, e[1], ":")) return c.fail(no, usage, .{});
+    var given: [keys.len][]const u8 = undefined;
+    for (keys, &given, e[2..]) |key, *v, word| {
+        v.* = word[@min(key.len, word.len)..];
+        const number = if (std.fmt.parseFloat(f64, v.*)) |_| true else |_| false;
+        if (!std.mem.startsWith(u8, word, key) or !number) return c.fail(no, usage, .{});
+    }
+    for (g.thresholds) |t| {
+        if (std.mem.eql(u8, t.family, e[0])) break;
+    } else return c.fail(no, "smooth needs the `threshold` line of '{s}' before it", .{e[0]});
+    g.smooths = try c.add(
+        Smooth,
+        g.smooths,
+        .{ .family = e[0], .on = given[0], .off = given[1], .ron = given[2], .roff = given[3] },
     );
 }
 
