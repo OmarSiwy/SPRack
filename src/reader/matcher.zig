@@ -49,9 +49,10 @@ pub const Matcher = struct {
     /// Stack address where the match began: see `max_stack`.
     stack_top: usize = 0,
 
-    /// Stack a match may use. `m` recurses once per pattern item and per
-    /// pass of a repeated group, so a statement of a few thousand repeated
-    /// words overflowed the stack; past this much it simply does not match.
+    /// Stack a match may use. `m` recurses once per item with more than one
+    /// way to go on and per pass of a repeated group that has one, so a
+    /// statement of thousands of them would overflow the stack; past this
+    /// much it simply does not match.
     // ponytail: a byte budget, not a depth, since Debug frames are several
     // times larger; an explicit backtracking stack if a real deck needs more.
     const max_stack = 1 << 20;
