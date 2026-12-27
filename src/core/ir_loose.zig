@@ -110,11 +110,52 @@ fn looseValueEql(a: Value, b: Value) bool {
     return a.eql(b);
 }
 
+/// The parameters of a resistor, a capacitor or an inductor one by one, a
+/// `tc=1m,2u` as the `tc1` and `tc2` it says.
+const Passive = struct {
+    params: []const ir.Param,
+    at: usize = 0,
+    second: ?Value = null,
+
+    fn next(it: *Passive) ?ir.Param {
+        if (it.second) |v| {
+            it.second = null;
+            return .{ .key = "tc2", .val = v };
+        }
+        if (it.at == it.params.len) return null;
+        const p = it.params[it.at];
+        it.at += 1;
+        const named = std.ascii.eqlIgnoreCase(p.key, "tc") or std.ascii.eqlIgnoreCase(p.key, "tc1");
+        if (!named or p.val != .list or p.val.list.len != 2) return p;
+        it.second = p.val.list[1];
+        return .{ .key = "tc1", .val = p.val.list[0] };
+    }
+};
+
+fn passiveEql(a: Value, b: Value) bool {
+    var x: Passive = .{ .params = if (a == .params) a.params else &.{} };
+    var y: Passive = .{ .params = if (b == .params) b.params else &.{} };
+    // Until either has no parameter left.
+    while (true) {
+        const p = x.next();
+        const q = y.next();
+        if (p == null or q == null) return p == null and q == null;
+        if (!std.mem.eql(u8, p.?.key, q.?.key) or !looseValueEql(p.?.val, q.?.val)) return false;
+    }
+}
+
 fn looseStmtEql(a: *const Stmt, b: *const Stmt) bool {
     if (looseKind(a.kind) != looseKind(b.kind)) return false;
     if (a.kind == .@"opaque" and !sameWords(a.raw, b.raw)) return false;
-    for (0..schema.info(a.kind).slots.len) |i|
-        if (!looseValueEql(looseVal(a, i), looseVal(b, i))) return false;
+    const passive = switch (a.kind) {
+        .resistor, .capacitor, .inductor => true,
+        else => false,
+    };
+    for (0..schema.info(a.kind).slots.len) |i| {
+        const x, const y = .{ looseVal(a, i), looseVal(b, i) };
+        const params = passive and schema.info(a.kind).slots[i].ty == .params;
+        if (!if (params) passiveEql(x, y) else looseValueEql(x, y)) return false;
+    }
     return looseListEql(a.body, b.body);
 }
 

@@ -288,7 +288,12 @@ pub fn read(
             i += text_op.len;
             continue;
         }
-        try out.append(arena, c);
+        // Braces in an expression group as parentheses do (`if(v(a)>{vth},1,0)`).
+        try out.append(arena, switch (c) {
+            '{' => '(',
+            '}' => ')',
+            else => c,
+        });
         i += 1;
     }
     std.debug.assert(i == src.len);
