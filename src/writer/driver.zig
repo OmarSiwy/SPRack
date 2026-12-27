@@ -37,6 +37,7 @@ const frame = @import("frame.zig");
 const initial = @import("initial.zig");
 const annotations = @import("annotations.zig");
 const structural = @import("modules.zig");
+const switches = @import("switches.zig");
 const plugins = @import("plugins.zig");
 const repeated = @import("repeated.zig");
 const respell = @import("respell.zig");
@@ -594,6 +595,8 @@ pub fn needsAll(g: *const Grammar, st: *const ir.Stmt) ?[]const u8 {
     if (g.modules != null) return "a netlist written as modules";
     // `respell.apply`: the net is renamed wherever the top level names it.
     if (g.respells.len > 0 and respell.holds(g, st)) return "a net the target respells";
+    // `switches.asResistors`: the card of a switch may come after it.
+    if (switches.holds(g, st)) return "a switch";
     return switch (st.kind) {
         // `plugins.withCards`: a module may be named by any instance.
         // `wavedc.apply`: its waveform is switched between the analyses.
@@ -629,6 +632,7 @@ pub fn write(to_in: Target, arena: Allocator, given: *const ir.Netlist) Writer.E
     var with = given.*;
     with.env = to.env;
     with.stmts = try plugins.withCards(arena, to.g, &with, to.report);
+    with.stmts = try switches.asResistors(arena, to.g, &with, to.report);
     const nl = &with;
     // The statements outlive the writing: no name of theirs is copied.
     const keep: ir.Keep = .{ .perm = arena, .src = null };

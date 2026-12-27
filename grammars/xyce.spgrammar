@@ -481,6 +481,11 @@ end
 # IOFF), and VT/VH are ignored with a warning. on = vt + vh, off = vt - vh.
 threshold vswitch : von voff = vt vh
 threshold cswitch : ion ioff = it ih
+# Between them the resistance goes as roff (ron/roff)^(3 t^2 - 2 t^3), t from 0
+# at off to 1 at on, up and down alike, and the word on or off of the line
+# changes nothing (measured, Xyce 7.10). These are the values of a bare card.
+smooth vswitch : on=1 off=0 ron=1 roff=1e6
+smooth cswitch : on=1e-3 off=0 ron=1 roff=1e6
 # devices and outputs (b4)
 # The lossy line is an O element with an LTRA model; Xyce has no TXL, CPL
 # or RLGC line model (no such device in its parser).
