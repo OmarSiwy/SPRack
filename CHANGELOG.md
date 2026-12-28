@@ -3,6 +3,16 @@
 What changed for someone translating netlists or using the Python package.
 Newest first within each section.
 
+## 0.9.3 (2026-12-28)
+
+### Fixed
+
+- `tc=1m,2u` on a resistor was written as one parameter with two values, which Xyce and VACASK refuse; it is `tc1=` and `tc2=` now, and a capacitor's is translated too.
+- A TABLE of more than some twenty points, and any other long repeated group, was not read in any dialect: "no rule understood this line".
+- Braces inside an expression (`if(v(a)>{vth},1,0)`) group as parentheses do; the expression was carried over untranslated.
+- Xyce's smooth switch was written as one that jumps, or not at all; it is a resistor of its formula where the target has no such switch.
+- HSPICE's `poly(1)` with one coefficient is a linear source; the other simulators took the coefficient for a constant.
+
 ## 0.9.2 (2026-12-26)
 
 ### Fixed
