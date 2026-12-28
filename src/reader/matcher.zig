@@ -49,9 +49,10 @@ pub const Matcher = struct {
     /// Stack address where the match began: see `max_stack`.
     stack_top: usize = 0,
 
-    /// Stack a match may use. `m` recurses once per pattern item and per
-    /// pass of a repeated group, so a statement of a few thousand repeated
-    /// words overflowed the stack; past this much it simply does not match.
+    /// Stack a match may use. `m` recurses once per item with more than one
+    /// way to go on and per pass of a repeated group that has one, so a
+    /// statement of thousands of them would overflow the stack; past this
+    /// much it simply does not match.
     // ponytail: a byte budget, not a depth, since Debug frames are several
     // times larger; an explicit backtracking stack if a real deck needs more.
     const max_stack = 1 << 20;
@@ -175,63 +176,76 @@ pub const Matcher = struct {
     /// `nl` that ends the statement. True leaves the captures in `log` and
     /// that `nl` in `end`; false leaves `log` as it was.
     // Recursion: bounded by max_stack, the stack a match may use (checked first)
-    pub fn m(self: *Matcher, items: []const Node, ti: usize, k: ?*const Cont) Allocator.Error!bool {
+    pub fn m(
+        self: *Matcher,
+        items_in: []const Node,
+        ti_in: usize,
+        k_in: ?*const Cont,
+    ) Allocator.Error!bool {
         if (self.stack_top -% @frameAddress() > max_stack) return false;
         // Entered only through `run`, which marks where the match began.
         assert(self.stack_top != 0);
-        if (items.len == 0) {
-            if (k) |c| return self.m(c.items, ti, c.next);
-            if (self.toks()[ti].tag != .nl) return false;
-            self.end = ti;
-            return true;
-        }
-        const node = &items[0];
-        const rest = items[1..];
-        const t = self.toks()[ti];
-        const mark = self.log.items.len;
-        switch (node.tag) {
-            .lit => return litMatches(node, t) and try self.m(rest, ti + 1, k),
-            .glue => return self.glue(node, rest, ti, k),
-            .drop => return self.m(rest, ti, k),
-            .nl => return self.newline(rest, ti, k),
-            .taglit => return self.tagLit(node, rest, ti, k),
-            .cap => return capture.cap(self, node, rest, ti, k),
-            .opt => {
-                const c: Cont = .{ .items = rest, .next = k };
-                if (try self.m(node.kids, ti, &c)) return true;
-                self.log.shrinkRetainingCapacity(mark);
-                return self.m(rest, ti, k);
-            },
-            .alt => {
-                const c: Cont = .{ .items = rest, .next = k };
-                for (node.kids) |alt| {
-                    if (try self.m(alt.kids, ti, &c)) return true;
-                    self.log.shrinkRetainingCapacity(mark);
+        var items = items_in;
+        var ti = ti_in;
+        var k = k_in;
+        // What has one way to go on goes on here and not in a call: a table
+        // of sixty pairs is sixty times two brackets and a comma.
+        while (true) {
+            if (items.len == 0) {
+                if (k) |c| {
+                    items = c.items;
+                    k = c.next;
+                    continue;
                 }
-                return false;
-            },
-            .seq => {
-                const c: Cont = .{ .items = rest, .next = k };
-                return self.m(node.kids, ti, &c);
-            },
-            .rep => return if (node.count != grammar.no_slot)
-                self.repCount(node, rest, ti, k)
-            else
-                self.repGreedy(node, rest, ti, k),
-            .rest => return capture.restOfLine(self, node, rest, ti, k),
-            .bag => return bag.bag(self, node, rest, ti, k),
+                if (self.toks()[ti].tag != .nl) return false;
+                self.end = ti;
+                return true;
+            }
+            const node = &items[0];
+            const rest = items[1..];
+            const t = self.toks()[ti];
+            const mark = self.log.items.len;
+            switch (node.tag) {
+                .lit => {
+                    if (!litMatches(node, t)) return false;
+                    ti += 1;
+                },
+                .glue => ti = self.glue(node, ti) orelse return false,
+                .drop => {},
+                .nl => return self.newline(rest, ti, k),
+                .taglit => return self.tagLit(node, rest, ti, k),
+                .cap => return capture.cap(self, node, rest, ti, k),
+                .opt => {
+                    const c: Cont = .{ .items = rest, .next = k };
+                    if (try self.m(node.kids, ti, &c)) return true;
+                    self.log.shrinkRetainingCapacity(mark);
+                },
+                .alt => {
+                    const c: Cont = .{ .items = rest, .next = k };
+                    for (node.kids) |alt| {
+                        if (try self.m(alt.kids, ti, &c)) return true;
+                        self.log.shrinkRetainingCapacity(mark);
+                    }
+                    return false;
+                },
+                .seq => {
+                    const c: Cont = .{ .items = rest, .next = k };
+                    return self.m(node.kids, ti, &c);
+                },
+                .rep => return if (node.count != grammar.no_slot)
+                    self.repCount(node, rest, ti, k)
+                else
+                    self.repGreedy(node, rest, ti, k),
+                .rest => return capture.restOfLine(self, node, rest, ti, k),
+                .bag => return bag.bag(self, node, rest, ti, k),
+            }
+            items = rest;
         }
     }
 
     /// A literal glued to its neighbours: matched where the lexer kept it,
-    /// passed over where the lexer dropped it.
-    inline fn glue(
-        self: *Matcher,
-        node: *const Node,
-        rest: []const Node,
-        ti: usize,
-        k: ?*const Cont,
-    ) Allocator.Error!bool {
+    /// passed over where the lexer dropped it. The token to go on from.
+    inline fn glue(self: *Matcher, node: *const Node, ti: usize) ?usize {
         // The lexer already dropped commas, and parentheses too in SPICE dialects.
         const dropped = schema.eq(node.text, ",") or
             (self.g.lex.parens_are_space and
@@ -242,11 +256,11 @@ pub const Matcher = struct {
             // they close. `sin(0 1 1k) ac 1`: the group ends at `1k`,
             // so `ac` and `1` are not its fourth and fifth values.
             for (self.toks()[self.paren_open .. ti - 1]) |inner| {
-                if (inner.closes > 0) return false;
+                if (inner.closes > 0) return null;
             }
         }
-        if (dropped) return self.m(rest, ti, k);
-        return litMatches(node, self.toks()[ti]) and try self.m(rest, ti + 1, k);
+        if (dropped) return ti;
+        return if (litMatches(node, self.toks()[ti])) ti + 1 else null;
     }
 
     /// The end of a line inside a statement, and the comment lines after it.
@@ -321,6 +335,12 @@ pub const Matcher = struct {
     ) Allocator.Error!bool {
         assert(node.count == grammar.no_slot);
         const mark = self.log.items.len;
+        // The parser puts a group's one alternative into an `alt` of one.
+        const only = node.kids.len == 1 and node.kids[0].tag == .alt and
+            node.kids[0].kids.len == 1;
+        const kids = if (only) node.kids[0].kids[0].kids else node.kids;
+        if (self.oneWay(kids) and self.oneWay(node.sep))
+            return self.repOneWay(node, kids, rest, ti, k);
         var again = node.*;
         again.star = true;
         again.plus = false;
@@ -335,6 +355,80 @@ pub const Matcher = struct {
         if (ok) return true;
         self.log.shrinkRetainingCapacity(mark);
         return !node.plus and try self.m(rest, ti, k);
+    }
+
+    /// Whether `items` match in one way at most from any token: single words
+    /// and values and what stands between them.
+    fn oneWay(self: *const Matcher, items: []const Node) bool {
+        for (items, 0..) |*n, i| switch (n.tag) {
+            .glue, .drop => {},
+            // Before a `)` of its own a value may be a run (`capSingle`).
+            .lit => if (i > 0 and schema.eq(n.text, ")")) return false,
+            .cap => {
+                if (n.star or n.plus or n.count != grammar.no_slot) return false;
+                if (n.slot != grammar.wild_slot and self.slot(n.slot).ty == .signal) return false;
+            },
+            else => return false,
+        };
+        return true;
+    }
+
+    /// `items`, of one way, from token `ti`: the token behind them.
+    fn onePass(self: *Matcher, items: []const Node, from: usize) Allocator.Error!?usize {
+        var ti = from;
+        defer self.allow_key = false;
+        for (items, 0..) |*n, i| switch (n.tag) {
+            .drop => {},
+            .glue => ti = self.glue(n, ti) orelse return null,
+            .lit => {
+                if (!litMatches(n, self.toks()[ti])) return null;
+                ti += 1;
+            },
+            .cap => {
+                self.allow_key = beforeEq(items[i + 1 ..]);
+                const v = try self.capOne(n, self.toks()[ti]) orelse return null;
+                if (n.slot != grammar.wild_slot)
+                    try self.log.append(self.arena, .{ .slot = n.slot, .val = v });
+                ti += 1;
+            },
+            else => unreachable, // `oneWay`
+        };
+        return ti;
+    }
+
+    /// `repGreedy` where every pass has one way to go: all there are, then
+    /// given back one at a time. A table of two hundred points is no deeper
+    /// than one of two.
+    fn repOneWay(
+        self: *Matcher,
+        node: *const Node,
+        kids: []const Node,
+        rest: []const Node,
+        ti: usize,
+        k: ?*const Cont,
+    ) Allocator.Error!bool {
+        const End = struct { ti: usize, log: usize };
+        var ends: std.ArrayList(End) = .empty;
+        try ends.append(self.arena, .{ .ti = ti, .log = self.log.items.len });
+        // Bound: each pass is a token farther.
+        while (true) {
+            const last = ends.items[ends.items.len - 1];
+            const begin = if (node.star or ends.items.len > 1)
+                try self.onePass(node.sep, last.ti)
+            else
+                last.ti;
+            const at = if (begin) |b| try self.onePass(kids, b) else null;
+            if (at == null or at.? == last.ti) break;
+            try ends.append(self.arena, .{ .ti = at.?, .log = self.log.items.len });
+        }
+        const least: usize = @intFromBool(node.plus);
+        while (ends.items.len > least) {
+            const end = ends.pop().?;
+            self.log.shrinkRetainingCapacity(end.log);
+            if (try self.m(rest, end.ti, k)) return true;
+        }
+        if (ends.items.len > 0) self.log.shrinkRetainingCapacity(ends.items[0].log);
+        return false;
     }
 
     /// The count captured earlier in this match for `#slot`; at most 64.

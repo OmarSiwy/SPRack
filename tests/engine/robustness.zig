@@ -301,10 +301,12 @@ test "fuzz: a statement of thousands of repeated words does not overflow the sta
         const nl = try readAs(a, from, src.items, &report);
         for (dialects) |to| _ = try writeAs(a, to, &nl, &report);
     }
-    // The statement too long to match is kept as text; the next one still reads.
+    // Single words are matched in a loop: as many as there are. What is not,
+    // and is too long for `max_stack`, is kept as text.
     var report: ir.Report = .init(a);
     const nl = try readAs(a, "hspice", src.items, &report);
-    try testing.expectEqual(.@"opaque", nl.stmts[0].kind);
+    try testing.expectEqual(.hb, nl.stmts[0].kind);
+    try testing.expectEqual(20_000, nl.stmts[0].get("freqs").list.len);
     try testing.expectEqual(.hb, nl.stmts[1].kind);
 }
 

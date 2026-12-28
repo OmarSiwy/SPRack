@@ -180,6 +180,21 @@ test "a broken grammar file is reported with its path and line" {
     try testing.expectError(error.UnknownDialect, sprack.resolve(a, io, "nosuch", &diag));
 }
 
+test "a table of two hundred points" {
+    // One pass of a repeated group was eight calls deep, and a table of ten
+    // points past the stack a match may use in a debug build.
+    var arena_state: Arena = .init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var deck: std.ArrayList(u8) = .empty;
+    try deck.appendSlice(a, "t\nG1 a 0 TABLE {v(b)} =");
+    for (0..200) |i| try deck.print(a, " ({d},{d})", .{ i, 2 * i });
+    try deck.appendSlice(a, "\n.end\n");
+    var r: ir.Report = .init(a);
+    try has(try tr(a, "xyce", "ngspice", deck.items, &r), "199");
+    try testing.expect(!r.hasErrors());
+}
+
 test "behavioural and controlled sources, coupling, switches, lines" {
     var arena_state: Arena = .init(testing.allocator);
     defer arena_state.deinit();
