@@ -618,6 +618,20 @@ test "an LTspice .lib with no section loads the whole file; a section is one an 
     try clean(&r2);
 }
 
+test "tc=1m,2u is the two parameters tc1 and tc2" {
+    var arena_state: Arena = .init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    // ngspice 47 reads the two as the linear and the quadratic coefficient.
+    // Xyce 7.10 stopped at `tc1=1m 2u`, VACASK at a list.
+    const src = "t\nR1 a 0 1k tc=1m,2u\nC1 a 0 1p tc=0,0\n.end\n";
+    var r: ir.Report = .init(a);
+    try has(try tr(a, "ngspice", "xyce", src, &r), "R1 a 0 1k tc1=1m tc2=2u\nC1 a 0 1p tc1=0 tc2=0\n");
+    try has(try tr(a, "ngspice", "vacask", src, &r), "R1 (a 0) resistor r=1k tc1=1m tc2=2u\n");
+    try has(try tr(a, "ngspice", "spectre", src, &r), "R1 (a 0) resistor r=1k tc1=1m tc2=2u\n");
+    try testing.expect(!r.hasErrors());
+}
+
 test "an instance parameter LTspice 26.0.2 does not take is a loss into it, and its own are a loss out" {
     var arena_state: Arena = .init(testing.allocator);
     defer arena_state.deinit();
