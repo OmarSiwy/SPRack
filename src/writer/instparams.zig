@@ -209,12 +209,12 @@ pub fn instParams(w: *Writer, a: Allocator, st: *const ir.Stmt) Allocator.Error!
     if (v != .params) return null;
     const from = if (w.sourceGrammar(st)) |sg| sg.paramsOf(st.kind) else null;
     // Without a table here, the source's own spellings still go back to canonical names.
-    const params = try sizes.crossed(w, a, st, v.params);
+    const params = try eachCoefficient(a, from, try sizes.crossed(w, a, st, v.params));
     const table = w.g.paramsOf(st.kind) orelse open_table;
     var r: Renaming = .{ .w = w, .a = a, .st = st, .em = w.emitter(a, st), .table = table };
     r.changed = params.ptr != v.params.ptr;
-    try r.out.ensureTotalCapacity(a, v.params.len);
-    try r.renamed.ensureTotalCapacity(a, v.params.len);
+    try r.out.ensureTotalCapacity(a, params.len);
+    try r.renamed.ensureTotalCapacity(a, params.len);
     for (params) |p| {
         const canon = if (from) |t| spellingCanon(t, p.key) orelse p.key else p.key;
         const entry = for (table) |*e| {
@@ -224,10 +224,36 @@ pub fn instParams(w: *Writer, a: Allocator, st: *const ir.Stmt) Allocator.Error!
         if (named) try r.listed(p, entry.?) else try r.unlisted(p, canon);
     }
     // A parameter is written once, or said not to be.
-    assert(r.out.items.len <= v.params.len);
+    assert(r.out.items.len <= params.len);
     if (!r.changed) return null;
     var copy = st.*;
     try copy.own(a);
     try copy.set(a, idx, if (r.out.items.len > 0) .{ .params = r.out.items } else .none);
     return copy;
+}
+
+// ---- private ----
+
+/// `params` with a list of two temperature coefficients, `tc=1m,2u`, as the
+/// two parameters it says: only some dialects take both behind one name.
+fn eachCoefficient(
+    a: Allocator,
+    from: ?[]const grammar.Spellings,
+    params: []const ir.Param,
+) Allocator.Error![]const ir.Param {
+    const at = for (params, 0..) |p, i| {
+        if (p.val != .list or p.val.list.len != 2) continue;
+        const canon = if (from) |t| spellingCanon(t, p.key) orelse p.key else p.key;
+        const first = std.ascii.eqlIgnoreCase(canon, "tc1");
+        if (first or std.ascii.eqlIgnoreCase(canon, "tc")) break i;
+    } else return params;
+    const two = params[at].val.list;
+    return std.mem.concat(a, ir.Param, &.{
+        params[0..at],
+        &.{
+            .{ .key = "tc1", .val = two[0] },
+            .{ .key = "tc2", .val = two[1] },
+        },
+        params[at + 1 ..],
+    });
 }
