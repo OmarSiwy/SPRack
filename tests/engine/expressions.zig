@@ -160,6 +160,19 @@ test "expressions: functions, operators and variables are mapped" {
     try reported(&r4, .@"error", "function 'mystery' has no spelling in xyce");
 }
 
+test "braces inside an expression group as parentheses do" {
+    var arena_state: Arena = .init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    // ngspice, Xyce and LTspice read the inner braces as a group; the whole
+    // expression was written into the others as it stood.
+    const src = "t\n.param vth=1\nB1 c 0 V={if(v(a)>{vth},1,0)}\n.end\n";
+    var r: ir.Report = .init(a);
+    try has(try tr(a, "xyce", "ngspice", src, &r), "v={ternary_fcn(v(a)>(vth),1,0)}\n");
+    try has(try tr(a, "xyce", "spectre", src, &r), "bsource v=((v(a)>(vth) ? 1 : 0))\n");
+    try testing.expect(!r.hasErrors());
+}
+
 test "Xyce log is base 10 and ^ is exclusive-or" {
     var arena_state: Arena = .init(testing.allocator);
     defer arena_state.deinit();
