@@ -11,12 +11,15 @@ Newest first within each section.
 
 - The node of an oscillator, `oscnode` of `hb` and `pss`, and the number of harmonics of a `.four`, `harms`: ESpice's `.hb v(a) 1g 16` and `.four 1k v(out) 16`. An error where the target has no word for them.
 
+- An ngspice `.control` block into ESpice: what it prints or writes (`print`, `write`, `wrdata`, `save`) is a `.print` or a `.save` of the analysis before it, and `set temp=`, `option` and `$x` are followed.
+
 ### Changed
 
 - A command of an ngspice `.control` block that only shows something (`plot`, `echo`, `settype`, `set color0=white`, ...) is a note and no longer an error, in every other simulator's language; and a block that holds no analysis is no longer one.
 
 ### Fixed
 
+- In an ngspice `.control` block `$x` is a variable; all from it on was read as a comment, without a word.
 - `Circuit.simulate` stopped with an IndexError behind a plot of no analysis it knows.
 
 ## 0.9.2 (2026-12-26)

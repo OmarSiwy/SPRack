@@ -72,6 +72,9 @@ pub const EnumPair = types.EnumPair;
 pub const Fill = types.Fill;
 pub const Implied = types.Implied;
 pub const Inert = types.Inert;
+pub const Command = types.Command;
+pub const Setting = types.Setting;
+pub const VectorFunction = types.VectorFunction;
 pub const Meaning = types.Meaning;
 pub const When = types.When;
 pub const Merge = types.Merge;
@@ -172,6 +175,11 @@ const Head = enum {
     functions,
     variables,
     operators,
+    commands,
+    settings,
+    vectors,
+    constants,
+    script,
     params,
     modelparams,
     differs,
@@ -376,6 +384,11 @@ fn directive(
         .functions => try spellings.functions(c, g, lines),
         .variables => try spellings.variables(c, g, lines),
         .operators => try spellings.operators(c, g, lines),
+        .commands, .settings, .vectors, .constants => try spellings.control(c, g, lines, head),
+        .script => {
+            if (!std.mem.eql(u8, rest, "cards")) return c.fail(no, "it is `script cards`", .{});
+            g.script_cards = true;
+        },
         .params => try spellings.params(c, g, lines, rest),
         .modelparams => try spellings.modelparams(c, g, lines, rest),
         .differs => try meanings.differs(c, g, no, rest),
